@@ -9,7 +9,7 @@
 from copy import deepcopy
 import json
 import logging
-from urllib.parse import urlencode, urljoin
+from urllib.parse import urlencode, urljoin, urlsplit
 
 import requests
 import yaml
@@ -135,16 +135,10 @@ class API:
             else:
                 return '/'.join([url2.rstrip('/'), path2])
 
-        url = self.url
-        if self.url_query_string is not None:
-            LOGGER.debug('base URL has a query string')
-            url = urljoin_(url, path)
-            url = '?'.join([url, self.url_query_string])
-        else:
-            url = urljoin_(url, path)
-
-        if params:
-            url = '?'.join([url, urlencode(params)])
+        parts = urlsplit(urljoin_(self.url, path))
+        queries = (parts.query, self.url_query_string, urlencode(params) if params else '')
+        query = '&'.join(q for q in queries if q)
+        url = parts._replace(query=query).geturl()
 
         LOGGER.debug(f'URL: {url}')
 
