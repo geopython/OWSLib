@@ -54,7 +54,7 @@ class API:
 
         self.json_ = json_
         self.timeout = timeout
-        self.headers = REQUEST_HEADERS
+        self.headers = REQUEST_HEADERS.copy()
         self.response_headers = None
 
         if headers:
@@ -98,7 +98,7 @@ class API:
 
         if url is not None:
             LOGGER.debug(f'Request: {url}')
-            response = http_get(url, headers=REQUEST_HEADERS, auth=self.auth)
+            response = http_get(url, headers=self.headers, auth=self.auth)
             if openapi_format == openapi_json_mimetype:
                 content = response.json()
             elif openapi_format == openapi_yaml_mimetype:
