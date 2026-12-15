@@ -14,7 +14,7 @@ from unittest import mock
 
 import pytest
 from owslib.etree import etree
-from owslib.util import clean_ows_url, build_get_url, strip_bom, extract_time, ResponseWrapper, getXMLTree, str2bool
+from owslib.util import clean_ows_url, build_get_url, strip_bom, extract_time, ResponseWrapper, getXMLTree, str2bool, openURL, ServiceException
 
 
 def test_strip_bom():
@@ -144,3 +144,21 @@ def test_str2bool():
     assert not str2bool('0')
     assert int(str2bool('true')) == 1
     assert int(str2bool('false')) == 0
+
+
+@pytest.mark.parametrize('content_type', [
+    'application/vnd.ogc.se_xml',
+    'application/vnd.ogc.se_xml;charset=UTF-8',
+    'text/xml; charset=UTF-8',
+    'Application/XML',
+])
+def test_openurl_service_exception(content_type):
+    response = mock.Mock(
+        status_code=200,
+        headers={'Content-Type': content_type},
+        content=b'<ServiceExceptionReport><ServiceException>Layer not defined</ServiceException>'
+                b'</ServiceExceptionReport>')
+
+    with mock.patch('owslib.util.requests.request', return_value=response):
+        with pytest.raises(ServiceException, match='Layer not defined'):
+            openURL('http://example.org/wms')
