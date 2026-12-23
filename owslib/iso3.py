@@ -1360,7 +1360,8 @@ class MD_FeatureCatalogueDescription(printable):
 
 class FC_FeatureCatalogue(object):
     """Process gfc:FC_FeatureCatalogue"""
-    def __init__(self, fc=None):
+    def __init__(self, namespaces, fc=None):
+        self.namespaces = namespaces
         if fc is None:
             self.xml = None
             self.identifier = None
@@ -1388,17 +1389,18 @@ class FC_FeatureCatalogue(object):
                 self.versiondate = util.testXMLValue(val)
 
             self.producer = None
-            prod = fc.find(util.nspath_eval('gfc:producer/cit:CI_Responsiblility', self.namespaces))
+            prod = fc.find(util.nspath_eval('gfc:producer/cit:CI_Responsibility', self.namespaces))
             if prod is not None:
-                self.producer = CI_Responsibility(prod)
+                self.producer = CI_Responsibility(self.namespaces, prod)
 
             self.featuretypes = []
             for i in fc.findall(util.nspath_eval('gfc:featureType/gfc:FC_FeatureType', self.namespaces)):
-                self.featuretypes.append(FC_FeatureType(i))
+                self.featuretypes.append(FC_FeatureType(self.namespaces, i))
 
 class FC_FeatureType(object):
     """Process gfc:FC_FeatureType"""
-    def __init__(self, ft=None):
+    def __init__(self, namespaces, ft=None):
+        self.namespaces = namespaces
         if ft is None:
             self.xml = None
             self.identifier = None
@@ -1433,12 +1435,13 @@ class FC_FeatureType(object):
                 self.aliases.append(util.testXMLValue(i))
 
             self.attributes = []
-            for i in ft.findall(util.nspath_eval('gfc:carrierOfCharacteristics/gfc:FC_FeatureAttribute', namespaces)):
-                self.attributes.append(FC_FeatureAttribute(i))
+            for i in ft.findall(util.nspath_eval('gfc:carrierOfCharacteristics/gfc:FC_FeatureAttribute', self.namespaces)):
+                self.attributes.append(FC_FeatureAttribute(self.namespaces, i))
 
 class FC_FeatureAttribute(object):
     """Process gfc:FC_FeatureAttribute"""
-    def __init__(self, fa=None):
+    def __init__(self, namespaces, fa=None):
+        self.namespaces = namespaces
         if fa is None:
             self.xml = None
             self.membername = None
@@ -1466,11 +1469,12 @@ class FC_FeatureAttribute(object):
 
             self.listedvalues = []
             for i in fa.findall(util.nspath_eval('gfc:listedValue/gfc:FC_ListedValue', self.namespaces)):
-                self.listedvalues.append(FC_ListedValue(i))
+                self.listedvalues.append(FC_ListedValue(self.namespaces, i))
 
 class FC_ListedValue(object):
     """Process gfc:FC_ListedValue"""
-    def __init__(self, lv=None):
+    def __init__(self, namespaces, lv=None):
+        self.namespaces = namespaces
         if lv is None:
             self.xml = None
             self.label = None
