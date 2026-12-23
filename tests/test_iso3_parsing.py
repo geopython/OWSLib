@@ -36,7 +36,7 @@ import pytest
 
 from owslib.etree import etree
 
-from owslib.iso3 import (MD_Metadata, SV_ServiceIdentification, PT_Locale,
+from owslib.iso3 import (FC_FeatureCatalogue, MD_Metadata, SV_ServiceIdentification, PT_Locale,
                           CI_Date, CI_Responsibility, Keyword, MD_Keywords,
                           MD_DataIdentification, MD_Distributor, MD_Distribution,
                           DQ_DataQuality, SV_ServiceIdentification, 
@@ -631,3 +631,29 @@ def test_md_distribution(emd):
     assert online.url == 'http://Resource_Distribution_Digital_Transfer_Options_Online_Resource_Linkage'
 
 
+def test_feature_catalogue(ns):
+    """ Test reading a feature catalogue embedded in the metadata record """
+    xml = """
+    <gfc:FC_FeatureCatalogue xmlns:gfc="{gfc}" xmlns:cat="{cat}" xmlns:cit="{cit}" xmlns:gco="{gco}" uuid="cat-1">
+      <cat:name><gco:CharacterString>Roads</gco:CharacterString></cat:name>
+      <gfc:producer><cit:CI_Responsibility/></gfc:producer>
+      <gfc:featureType><gfc:FC_FeatureType uuid="type-1">
+        <gfc:typeName><gco:LocalName>Road</gco:LocalName></gfc:typeName>
+        <gfc:carrierOfCharacteristics><gfc:FC_FeatureAttribute>
+          <gfc:code><gco:CharacterString>surface</gco:CharacterString></gfc:code>
+          <gfc:listedValue><gfc:FC_ListedValue>
+            <gfc:label><gco:CharacterString>Paved</gco:CharacterString></gfc:label>
+          </gfc:FC_ListedValue></gfc:listedValue>
+        </gfc:FC_FeatureAttribute></gfc:carrierOfCharacteristics>
+      </gfc:FC_FeatureType></gfc:featureType>
+    </gfc:FC_FeatureCatalogue>""".format(**ns)
+
+    catalogue = FC_FeatureCatalogue(ns, etree.fromstring(xml))
+
+    assert catalogue.name == "Roads"
+    assert catalogue.producer is not None
+    feature_type = catalogue.featuretypes[0]
+    assert feature_type.typename == "Road"
+    attribute = feature_type.attributes[0]
+    assert attribute.code == "surface"
+    assert attribute.listedvalues[0].label == "Paved"
