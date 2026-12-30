@@ -13,8 +13,23 @@ from datetime import datetime, timezone
 from unittest import mock
 
 import pytest
+import requests
 from owslib.etree import etree
-from owslib.util import clean_ows_url, build_get_url, strip_bom, extract_time, ResponseWrapper, getXMLTree, str2bool
+from owslib.util import (
+    Authentication,
+    ResponseWrapper,
+    build_get_url,
+    clean_ows_url,
+    extract_time,
+    getXMLTree,
+    http_delete,
+    http_get,
+    http_post,
+    http_put,
+    openURL,
+    str2bool,
+    strip_bom,
+)
 
 
 def test_strip_bom():
@@ -144,3 +159,64 @@ def test_str2bool():
     assert not str2bool('0')
     assert int(str2bool('true')) == 1
     assert int(str2bool('false')) == 0
+
+
+def test_authentication_session():
+    session = requests.Session()
+    auth = Authentication(session=session)
+    assert auth.session is session
+    assert 'session=' in repr(auth)
+
+    auth.session = None
+    assert auth.session is None
+
+    with pytest.raises(TypeError):
+        Authentication(session='not-a-session')
+
+
+def test_openURL_uses_auth_session():
+    session = requests.Session()
+    mock_resp = mock.Mock()
+    mock_resp.status_code = 200
+    mock_resp.headers = {'Content-Type': 'application/json'}
+    mock_resp.content = b'{"ok": true}'
+    mock_resp.url = 'http://example.org/wfs'
+
+    with mock.patch.object(session, 'request', return_value=mock_resp) as mock_session_req, \
+            mock.patch('owslib.util.requests.request') as mock_global_req:
+        auth = Authentication(session=session)
+        resp1 = openURL('http://example.org/wfs', auth=auth)
+        resp2 = openURL('http://example.org/wfs', auth=auth)
+
+    assert resp1.read() == b'{"ok": true}'
+    assert resp2.read() == b'{"ok": true}'
+    assert mock_session_req.call_count == 2
+    mock_global_req.assert_not_called()
+
+
+def test_http_helpers_use_auth_session():
+    session = requests.Session()
+    auth = Authentication(session=session)
+    mock_resp = mock.Mock(status_code=200)
+
+    with mock.patch.object(session, 'get', return_value=mock_resp) as m_get, \
+            mock.patch.object(session, 'post', return_value=mock_resp) as m_post, \
+            mock.patch.object(session, 'put', return_value=mock_resp) as m_put, \
+            mock.patch.object(session, 'delete', return_value=mock_resp) as m_del, \
+            mock.patch('owslib.util.requests.get') as g_get, \
+            mock.patch('owslib.util.requests.post') as g_post, \
+            mock.patch('owslib.util.requests.put') as g_put, \
+            mock.patch('owslib.util.requests.delete') as g_del:
+        http_get('http://example.org/items', auth=auth)
+        http_post('http://example.org/items', request={'a': 1}, auth=auth)
+        http_put('http://example.org/items/1', data={'a': 2}, auth=auth)
+        http_delete('http://example.org/items/1', auth=auth)
+
+    m_get.assert_called_once()
+    m_post.assert_called_once()
+    m_put.assert_called_once()
+    m_del.assert_called_once()
+    g_get.assert_not_called()
+    g_post.assert_not_called()
+    g_put.assert_not_called()
+    g_del.assert_not_called()
