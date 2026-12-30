@@ -206,7 +206,8 @@ def openURL(url_base, data=None, method='Get', cookies=None, username=None, pass
     if cookies is not None:
         rkwargs['cookies'] = cookies
 
-    req = requests.request(method.upper(), url_base, headers=headers, **rkwargs)
+    requester = auth.session or requests
+    req = requester.request(method.upper(), url_base, headers=headers, **rkwargs)
 
     if req.status_code == 400:
         raise ServiceException(req.text)
@@ -461,21 +462,30 @@ def http_post(url=None, request=None, lang='en-US', timeout=10, username=None, p
     rkwargs['verify'] = auth.verify
     rkwargs['cert'] = auth.cert
 
+    requester = auth.session or requests
     if not isinstance(request, dict):
-        return requests.post(url, request, headers=headers_, allow_redirects=allow_redirects, **rkwargs)
+        return requester.post(url, request, headers=headers_, allow_redirects=allow_redirects, **rkwargs)
     else:
-        return requests.post(url, json=request, headers=headers_, allow_redirects=allow_redirects, **rkwargs)
+        return requester.post(url, json=request, headers=headers_, allow_redirects=allow_redirects, **rkwargs)
+
+
+def _get_requester(auth):
+    if isinstance(auth, Authentication) and auth.session is not None:
+        return auth.session
+    return requests
 
 
 def http_prepare(*args, **kwargs):
-    # Copy input kwargs so the dict can be modified
-    rkwargs = copy.deepcopy(kwargs)
+    # Extract auth before deepcopy so non-copyable objects (e.g. requests.Session) are preserved
+    auth = kwargs.get('auth', None)
+    rkwargs = copy.deepcopy({k: v for k, v in kwargs.items() if k != 'auth'})
 
     # Use Authentication instance if provided, else create one
-    auth = rkwargs.pop('auth', None)
     if auth is not None:
         if isinstance(auth, (tuple, list)):
             auth = Authentication(*auth)
+        elif isinstance(auth, Authentication):
+            auth = copy.copy(auth)
     else:
         auth = Authentication()
 
@@ -505,12 +515,14 @@ def http_prepare(*args, **kwargs):
 
 def http_get(*args, **kwargs):
     rkwargs = http_prepare(*args, **kwargs)
+    requester = _get_requester(kwargs.get('auth'))
 
-    return requests.get(*args, **rkwargs)
+    return requester.get(*args, **rkwargs)
 
 
 def http_put(*args, **kwargs):
     rkwargs = http_prepare(*args, **kwargs)
+    requester = _get_requester(kwargs.get('auth'))
 
     if 'data' in kwargs:
         if isinstance(kwargs['data'], dict):
@@ -519,12 +531,13 @@ def http_put(*args, **kwargs):
         else:
             rkwargs['data'] = kwargs['data']
 
-    return requests.put(*args, **rkwargs)
+    return requester.put(*args, **rkwargs)
 
 
 def http_delete(*args, **kwargs):
     rkwargs = http_prepare(*args, **kwargs)
-    return requests.delete(*args, **rkwargs)
+    requester = _get_requester(kwargs.get('auth'))
+    return requester.delete(*args, **rkwargs)
 
 
 def element_to_string(element, encoding=None, xml_declaration=False):
@@ -881,10 +894,11 @@ class Authentication(object):
     _AUTH_DELEGATE = None
     _CERT = None
     _VERIFY = None
+    _SESSION = None
 
     def __init__(self, username=None, password=None,
                  cert=None, verify=True, shared=False,
-                 auth_delegate=None):
+                 auth_delegate=None, session=None):
         '''
         :param str username=None: Username for basic authentication, None for
             unauthenticated access (or if using cert/verify)
@@ -902,6 +916,8 @@ class Authentication(object):
         :param AuthBase auth_delegate=None: Instance of requests' AuthBase to
             allow arbitrary authentication schemes - mutually exclusive with
             username/password arguments.
+        :param requests.Session session=None: Optional requests.Session
+            instance to reuse connections across HTTP requests.
         '''
         self.shared = shared
         self._username = username
@@ -909,6 +925,7 @@ class Authentication(object):
         self._cert = cert
         self._verify = verify
         self._auth_delegate = auth_delegate
+        self._session = session
 
         # Trigger the setters to validate the parameters. This couldn't be done directly
         # since some parameters are mutually exclusive.
@@ -917,6 +934,7 @@ class Authentication(object):
         self.cert = cert
         self.verify = verify
         self.auth_delegate = auth_delegate
+        self.session = session
 
     @property
     def username(self):
@@ -1038,6 +1056,22 @@ class Authentication(object):
             self._auth_delegate = value
 
     @property
+    def session(self):
+        if self.shared:
+            return self._SESSION
+        return self._session
+
+    @session.setter
+    def session(self, value):
+        if value is not None and not isinstance(value, requests.Session):
+            raise TypeError('Value for "session" must be an instance of requests.Session')
+
+        if self.shared:
+            self.__class__._SESSION = value
+        else:
+            self._session = value
+
+    @property
     def urlopen_kwargs(self):
         if self.auth_delegate is not None:
             raise NotImplementedError("The urlopen_kwargs property is not supported when auth_delegate is set")
@@ -1050,9 +1084,9 @@ class Authentication(object):
         }
 
     def __repr__(self, *args, **kwargs):
-        return '<{} shared={} username={} password={} cert={} verify={} auth_delegate={}>'.format(
+        return '<{} shared={} username={} password={} cert={} verify={} auth_delegate={} session={}>'.format(
             self.__class__.__name__, self.shared, self.username, self.password, self.cert, self.verify,
-            self.auth_delegate)
+            self.auth_delegate, self.session)
 
 
 def str2bool(value: Union[bool, str]) -> bool:
