@@ -600,7 +600,7 @@ def axml_context(d):
             georss = etree.SubElement(xml, ns_elem("georss", "where"))
             georss.append(gml)
         except Exception as ex:
-            LOGGER.warning('could encode bbox into georss:where', ex)
+            LOGGER.warning('could not encode bbox into georss:where: %s', ex)
             pass
 
     context_metadata = [axml_link(do) for do in
@@ -676,7 +676,7 @@ def axml_resource(d):
             georss = etree.SubElement(entry, ns_elem("georss", "where"))
             georss.append(gml)
         except Exception as ex:
-            LOGGER.warning('could encode geometry into georss:where', ex)
+            LOGGER.warning('could not encode geometry into georss:where: %s', ex)
             pass
 
     title = d['properties']['title']
@@ -778,7 +778,7 @@ def axml_creator_app(d):
                 creator_app.set("version", version)
             return creator_app
         except Exception as ex:
-            LOGGER.warning('could encode creator_app', ex)
+            LOGGER.warning('could not encode creator_app: %s', ex)
             return None
 
 
@@ -804,7 +804,7 @@ def axml_display(d):
                     "owc", "mmPerPixel")).text = str(mm_per_pixel)
             return creator_display
         except Exception as ex:
-            LOGGER.warning('could encode creator_display', ex)
+            LOGGER.warning('could not encode creator_display: %s', ex)
             return None
 
 
@@ -835,7 +835,7 @@ def axml_link(d):
                 link.set("length", str(length))
             return link
         except Exception as ex:
-            LOGGER.warning('could not encode link', ex)
+            LOGGER.warning('could not encode link: %s', ex)
             return None
 
 
@@ -857,7 +857,7 @@ def axml_category(d):
                 category.set("label", label)
             return category
         except Exception as ex:
-            LOGGER.warning('could encode category', ex)
+            LOGGER.warning('could not encode category: %s', ex)
             return None
 
 
@@ -881,7 +881,7 @@ def axml_author(d):
                 etree.SubElement(author, "uri").text = uri
             return author
         except Exception as ex:
-            LOGGER.warning('could encode author', ex)
+            LOGGER.warning('could not encode author: %s', ex)
             return None
 
 
@@ -910,7 +910,7 @@ def axml_offering(d):
             [offering.append(el) for el in styles if el is not None]
             return offering
         except Exception as ex:
-            LOGGER.warning('could encode offering', ex)
+            LOGGER.warning('could not encode offering: %s', ex)
             return None
 
 
@@ -950,7 +950,7 @@ def axml_operation(d):
                 operation.append(result_enc)
             return operation
         except Exception as ex:
-            LOGGER.warning('could encode operation', ex)
+            LOGGER.warning('could not encode operation: %s', ex)
             return None
 
 
@@ -990,7 +990,7 @@ def axml_styleset(d):
                 styleset.append(content_enc)
             return styleset
         except Exception as ex:
-            LOGGER.warning('could encode styleset', ex)
+            LOGGER.warning('could not encode styleset: %s', ex)
             return None
 
 
@@ -1022,5 +1022,5 @@ def axml_content(d):
                 content_elem.text = content
             return content_elem
         except Exception as ex:
-            LOGGER.warning('could encode content', ex)
+            LOGGER.warning('could not encode content: %s', ex)
             return None
